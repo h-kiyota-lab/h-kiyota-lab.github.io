@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>応募・採用者データ分析ダッシュボード</title>
+    <!-- Tailwind CSS を使用してスタイリングします -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js ライブラリを読み込みます -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+    <style>
+        /* カスタムスタイル */
+        body { font-family: 'Inter', sans-serif; background-color: #f4f7f9; }
+        .card { background-color: white; border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.06); }
+        /* Chart.js のコンテナに高さを設定 */
+        .chart-container { height: 400px; }
+        .main-title {
+            color: #1f2937;
+            border-bottom: 3px solid #3b82f6;
+            padding-bottom: 8px;
+        }
+    </style>
+</head>
+<body class="p-4 sm:p-8">
+
+    <div class="max-w-7xl mx-auto">
+        <h1 class="text-3xl font-bold mb-8 main-title">応募・採用者データ 振り返りダッシュボード</h1>
+
+        <!-- グリッドレイアウトでグラフを配置 -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+            <!-- 1. 年齢・性別構成 (棒グラフ) -->
+            <div class="lg:col-span-2 card p-6">
+                <h2 class="text-xl font-semibold mb-4 text-gray-700">年齢・性別構成</h2>
+                <div class="chart-container">
+                    <canvas id="ageGenderChart"></canvas>
+                </div>
+                <p class="text-sm text-gray-500 mt-4">どの年齢層・性別からの応募（または採用）が多いかの全体像を示します。</p>
+            </div>
+
+            <!-- 2. 職種別構成 (円グラフ) -->
+            <div class="lg:col-span-1 card p-6">
+                <h2 class="text-xl font-semibold mb-4 text-gray-700">職種別構成比</h2>
+                <div class="chart-container">
+                    <canvas id="jobTypeChart"></canvas>
+                </div>
+                <p class="text-sm text-gray-500 mt-4">全応募（または採用）者に占める各職種の割合を示します。</p>
+            </div>
+        </div>
+
+        <!-- 3. 主要職種の年齢層別構成 (積み上げ棒グラフ) -->
+        <div class="mt-6 card p-6">
+            <h2 class="text-xl font-semibold mb-4 text-gray-700">職種別 詳細年齢構成（主要3職種）</h2>
+            <div class="chart-container">
+                <canvas id="detailedJobAgeChart"></canvas>
+            </div>
+            <p class="text-sm text-gray-500 mt-4">主要な職種（スパ・ラクーアのフロントスタッフ、スパ・ラクーアの内部浴室スタッフ、レントラ）の年齢層別構成を比較します。</p>
+        </div>
+
+    </div>
+
+    <script type="text/javascript">
+        // 画像から手動で抽出したデータ
+        // 年齢（十の位）と性別、職種をリスト化
+        const rawData = [
+            { age: 20, gender: '女性', job: 'スパ・ラクーアのフロントスタッフ' },
+            { age: 10, gender: '女性', job: 'スパ・ラクーアのフロントスタッフ' },
+            { age: 30, gender: '女性', job: 'スパ・ラクーアのフロントスタッフ' },
+            { age: 20, gender: '女性', job: 'スパ・ラクーア内部浴室スタッフ' },
+            { age: 10, gender: '女性', job: 'スパ・ラクーアのフロントスタッフ' },
+            { age: 20, gender: '女性', job: 'スパ・ラクーアのフロントスタッフ' },
+            { age: 20, gender: '女性', job: 'スパ・ラクーアのフロントスタッフ' },
+            { age: 10, gender: '男性', job: 'スパ・ラクーアのフロントスタッフ' },
+            { age: 40, gender: '男性', job: 'スパ・ラクーアの内部浴室スタッフ' },
+            { age: 10, gender: '女性', job: 'レントラ(プライベートサウナ)スタッフ' },
+            { age: 20, gender: '女性', job: 'スパ・ラクーアのフロントスタッフ' },
+            { age: 20, gender: '男性', job: 'スパ・ラクーアのフロントスタッフ' },
+            { age: 50, gender: '女性', job: 'レントラ(プライベートサウナ)スタッフ' },
+            { age: 20, gender: '女性', job: 'スパ・ラクーア内部浴室スタッフ' },
+            { age: 20, gender: '女性', job: 'スパ・ラクーアのフロントスタッフ' },
+            { age: 20, gender: '女性', job: 'スパ・ラクーアのフロントスタッフ' },
+            { age: 50, gender: '女性', job: 'レントラ(プライベートサウナ)スタッフ' },
+            { age: 20, gender: '女性', job: 'スパ・ラクーアのフロントスタッフ' },
+            { age: 50, gender: '女性', job: 'スパ・ラクーアのフロントスタッフ' },
+            { age: 20, gender: '女性', job: 'スパ・ラクーアのフロントスタッフ' },
+            { age: 20, gender: '男性', job: 'スパ・ラクーア内部浴室スタッフ' },
+            { age: 10, gender: '男性', job: 'スパ・ラクーアの内部浴室スタッフ' },
+            { age: 20, gender: '男性', job: 'スパ・ラクーアのリラックスラウンジ' },
+            { age: 20, gender: '女性', job: 'スパ・ラクーアのフロントスタッフ' },
+            { age: 20, gender: '女性', job: 'スパ・ラクーアのフロントスタッフ' },
+            { age: 30, gender: '女性', job: 'スパ・ラクーアのフロントスタッフ' },
+            { age: 20, gender: '女性', job: 'スパ・ラクーアのフロントスタッフ' },
+            { age: 40, gender: '女性', job: 'スパ・ラクーアのフロントスタッフ' },
+            { age: 10, gender: '女性', job: 'スパ・ラクーアのフロントスタッフ' },
+            { age: 40, gender: '女性', job: 'スパ・ラクーア内部浴室スタッフ' },
+            { age: 50, gender: '女性', job: 'スパ・ラクーアのフロントスタッフ' },
+            { age: 20, gender: '女性', job: 'スパ・ラクーアのフロントスタッフ' },
+            { age: 50, gender: '女性', job: 'スパ・ラクーアのフロントスタッフ' },
+            { age: 20, gender: '女性', job: 'スパ・ラクーアの内部浴室スタッフ' },
+            { age: 20, gender: '女性', job: 'スパ・ラクーアのリラックスラウンジ' },
+            { age: 20, gender: '女性', job: 'スパ・ラクーアのフロントスタッフ' },
+            { age: 20, gender: '男性', job: 'スパ・ラクーアのフロントスタッフ' },
+            { age: 50, gender: '女性', job: 'スパ・ラクーアのフロントスタッフ' },
+            { age: 10, gender: '女性', job: 'レントラ(プライベートサウナ)スタッフ' },
+            { age: 20, gender: '女性', job: 'スパ・ラクーアの内部浴室スタッフ' },
+            { age: 20, gender: '女性', job: 'スパ・ラクーアの内部浴室スタッフ' },
+            { age: 20, gender: '男性', job: 'レントラ(プライベートサウナ)スタッフ' },
+            { age: 10, gender: '女性', job: 'スパ・ラクーア内部浴室スタッフ' },
+            { age: 20, gender: '男性', job: 'スパ・ラクーアのフロントスタッフ' },
+            { age: 20, gender: '男性', job: 'スパ・ラクーアのリラックスラウンジ' },
+            { age: 20, gender: '女性', job: 'スパ・ラクーアの内部浴室スタッフ' },
+            { age: 20, gender: '男性', job: 'レントラ(プライベートリッチナ)スタッフ' },
+            { age: 20, gender: '女性', job: 'スパ・ラクーアのフロントスタッフ' },
+            { age: 50, gender: '女性', job: 'スパ・ラクーアのフロントスタッフ' },
+            { age: 50, gender: '女性', job: 'スパ・ラクーア内部浴室スタッフ' },
+            { age: 20, gender: '女性', job: 'スパ・ラクーアのフロントスタッフ' },
+            { age: 20, gender: '女性', job: 'スパ・ラクーアのフロントスタッフ' },
+            { age: 20, gender: '女性', job: 'スパ・ラクーアのフロントスタッフ' },
+            { age: 20, gender: '女性', job: 'スパ・ラクーアのフロントスタッフ' },
+            { age: 20, gender: '女性', job: 'スパ・ラクーアのフロントスタッフ' },
+            { age: 20, gender: '女性', job: 'レントラ(プライベートリッチナ)スタッフ' },
+            { age: 20, gender: '男性', job: 'スパ・ラクーアのフロントスタッフ' },
+            { age: 10, gender: '男性', job: 'スパ・ラクーアのフロントスタッフ' },
+            { age: 40, gender: '女性', job: 'スパ・ラクーア内部浴室スタッフ' },
+            { age: 60, gender: '女性', job: 'スパ・ラクーアのフロントスタッフ' },
+            { age: 50, gender: '男性', job: 'スパ・ラクーアのフロントスタッフ' },
+            { age: 20, gender: '女性', job: 'レントラ(プライベートサウナ)スタッフ' },
+            { age: 20, gender: '女性', job: 'スパ・ラクーアのフロントスタッフ' },
+            { age: 20, gender: '男性', job: 'スパ・ラクーアのフロントスタッフ' },
+            { age: 20, gender: '女性', job: 'スパ・ラクーアのフロントスタッフ' },
+            { age: 20, gender: '女性', job: 'レントラ(プライベートサウナ)スタッフ' },
+            { age: 60, gender: '男性', job: 'スパ・ラクーアの内部浴室スタッフ' },
+            { age: 20, gender: '女性', job: 'スパ・ラクーアのフロントスタッフ' },
+            { age: 20, gender: '女性', job: 'スパ・ラクーアのフロントスタッフ' },
+            { age: 20, gender: '女性', job: 'スパ・ラクーアのフロントスタッフ' },
+            { age: 20, gender: '男性', job: 'スパ・ラクーアのフロントスタッフ' },
+        ];
+
+        // --- データ集計関数 ---
+        const aggregateData = (data) => {
+            const ageGenderCounts = {};
+            const jobCounts = {};
+            const detailedJobAge = {
+                'スパ・ラクーアのフロントスタッフ': { '10代': 0, '20代': 0, '30代': 0, '40代': 0, '50代': 0, '60代以上': 0 },
+                'スパ・ラクーア内部浴室スタッフ': { '10代': 0, '20代': 0, '30代': 0, '40代': 0, '50代': 0, '60代以上': 0 },
+                'レントラ': { '10代': 0, '20代': 0, '30代': 0, '40代': 0, '50代': 0, '60代以上': 0 },
+            };
+
+            const ageGroups = ['10代', '20代', '30代', '40代', '50代', '60代以上'];
+
+            data.forEach(item => {
+                const ageGroup = ageGroups[Math.floor(item.age / 10) - 1] || '60代以上';
+
+                // 1. 年齢・性別集計
+                const key = `${ageGroup}-${item.gender}`;
+                ageGenderCounts[key] = (ageGenderCounts[key] || 0) + 1;
+
+                // 2. 職種集計
+                let simpleJob = item.job.includes('レントラ') ? 'レントラ' : item.job.replace(/(\(基本施設\)|\(ヒーリングバーデ\)|\(プライベートサウナ\)|\(プライベートリッチナ\))/, '').trim();
+                jobCounts[simpleJob] = (jobCounts[simpleJob] || 0) + 1;
+
+                // 3. 主要職種詳細集計
+                if (detailedJobAge[simpleJob]) {
+                    detailedJobAge[simpleJob][ageGroup] = (detailedJobAge[simpleJob][ageGroup] || 0) + 1;
+                }
+            });
+
+            // 職種別構成の整形（その他をまとめる）
+            const sortedJobs = Object.entries(jobCounts).sort(([, a], [, b]) => b - a);
+            const topJobs = sortedJobs.slice(0, 3).map(([job]) => job);
+            const otherCount = sortedJobs.slice(3).reduce((sum, [, count]) => sum + count, 0);
+
+            const jobDataForChart = topJobs.map(job => ({ label: job, count: jobCounts[job] }));
+            if (otherCount > 0) {
+                jobDataForChart.push({ label: 'その他', count: otherCount });
+            }
+
+            return {
+                ageGenderCounts,
+                jobDataForChart,
+                detailedJobAge,
+                ageGroups,
+            };
+        };
+
+        const { ageGenderCounts, jobDataForChart, detailedJobAge, ageGroups } = aggregateData(rawData);
+
+
+        // --- 1. 年齢・性別構成チャート (棒グラフ) ---
+        const setupAgeGenderChart = () => {
+            const ctx = document.getElementById('ageGenderChart').getContext('2d');
+            
+            const femaleData = ageGroups.map(group => ageGenderCounts[`${group}-女性`] || 0);
+            const maleData = ageGroups.map(group => ageGenderCounts[`${group}-男性`] || 0);
+
+            new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ageGroups, // 10代, 20代, ...
+                    datasets: [
+                        {
+                            label: '女性',
+                            data: femaleData,
+                            backgroundColor: 'rgba(236, 72, 153, 0.8)', // ピンク
+                            borderColor: 'rgba(236, 72, 153, 1)',
+                            borderWidth: 1,
+                            borderRadius: 6,
+                        },
+                        {
+                            label: '男性',
+                            data: maleData,
+                            backgroundColor: 'rgba(59, 130, 246, 0.8)', // 青
+                            borderColor: 'rgba(59, 130, 246, 1)',
+                            borderWidth: 1,
+                            borderRadius: 6,
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'top', labels: { boxWidth: 15, padding: 20 } },
+                        title: { display: false }
+                    },
+                    scales: {
+                        x: { stacked: true, title: { display: true, text: '年代' } },
+                        y: {
+                            stacked: true,
+                            beginAtZero: true,
+                            title: { display: true, text: '人数' }
+                        }
+                    }
+                }
+            });
+        };
+
+        // --- 2. 職種別構成チャート (円グラフ) ---
+        const setupJobTypeChart = () => {
+            const ctx = document.getElementById('jobTypeChart').getContext('2d');
+            
+            const labels = jobDataForChart.map(item => item.label);
+            const data = jobDataForChart.map(item => item.count);
+            
+            // カラースキーム
+            const colors = [
+                '#3b82f6', // 青: フロントスタッフ
+                '#10b981', // 緑: 浴室スタッフ
+                '#f59e0b', // 黄: レントラ
+                '#6366f1', // 紫: その他
+            ];
+
+            new Chart(ctx, {
+                type: 'pie',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: data,
+                        backgroundColor: colors.slice(0, labels.length),
+                        hoverOffset: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'right', labels: { boxWidth: 15, padding: 20 } },
+                        tooltip: { callbacks: { label: (context) => {
+                            let label = context.label || '';
+                            if (label) { label += ': '; }
+                            if (context.parsed !== null) {
+                                const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                                const percentage = ((context.parsed / total) * 100).toFixed(1) + '%';
+                                label += `${context.parsed} 名 (${percentage})`;
+                            }
+                            return label;
+                        }}}
+                    }
+                }
+            });
+        };
+
+        // --- 3. 主要職種の年齢層別構成 (積み上げ棒グラフ) ---
+        const setupDetailedJobAgeChart = () => {
+            const ctx = document.getElementById('detailedJobAgeChart').getContext('2d');
+            
+            const jobLabels = Object.keys(detailedJobAge);
+            
+            // 各年代のデータセットを作成
+            const datasets = ageGroups.map((ageGroup, index) => {
+                const ageColorMap = {
+                    '10代': '#fca5a5', // Red-300
+                    '20代': '#3b82f6', // Blue-500
+                    '30代': '#10b981', // Green-500
+                    '40代': '#f59e0b', // Amber-500
+                    '50代': '#6366f1', // Indigo-500
+                    '60代以上': '#6b7280', // Gray-500
+                };
+
+                return {
+                    label: ageGroup,
+                    data: jobLabels.map(job => detailedJobAge[job][ageGroup] || 0),
+                    backgroundColor: ageColorMap[ageGroup],
+                    borderRadius: 3,
+                };
+            });
+
+            new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: jobLabels, // 職種
+                    datasets: datasets
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'top', labels: { boxWidth: 15, padding: 20 } },
+                        title: { display: false }
+                    },
+                    scales: {
+                        x: { stacked: true, title: { display: true, text: '職種' } },
+                        y: {
+                            stacked: true,
+                            beginAtZero: true,
+                            title: { display: true, text: '人数' }
+                        }
+                    }
+                }
+            });
+        };
+
+
+        // --- チャートの初期化 ---
+        window.onload = function() {
+            setupAgeGenderChart();
+            setupJobTypeChart();
+            setupDetailedJobAgeChart();
+        };
+
+    </script>
+</body>
+</html>
